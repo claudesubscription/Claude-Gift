@@ -1,0 +1,638 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Your Secret Santa Gift — Subscription Reveal</title>
+
+  <!-- Google Fonts: Newsreader (editorial serif) & Inter (crisp UI sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            parchment: '#FAF9F5',
+            cream: '#F4F1EA',
+            borderwarm: '#E8E4D9',
+            charcoal: '#1A1915',
+            carddark: '#24221E',
+            taupe: '#6D695C',
+            terracotta: '#D97757',
+            terracottaHover: '#C46445',
+            terracottaTint: '#FDF2EE',
+            terracottaBorder: '#F2CFC2',
+          },
+          fontFamily: {
+            serif: ['Newsreader', 'Lora', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Smooth editorial transitions & micro-interactions */
+    body {
+      background-color: #FAF9F5;
+      color: #1A1915;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Subtle paper-like ambient background glow */
+    .ambient-bg {
+      background-image:
+        radial-gradient(circle at 20% 0%, rgba(217, 119, 87, 0.06) 0%, transparent 45%),
+        radial-gradient(circle at 80% 100%, rgba(217, 119, 87, 0.05) 0%, transparent 45%);
+    }
+
+    /* Gift card terracotta sheen */
+    .gift-card-sheen {
+      background:
+        radial-gradient(circle at 90% 12%, rgba(217, 119, 87, 0.24) 0%, rgba(217, 119, 87, 0.05) 35%, transparent 65%),
+        linear-gradient(145deg, #2B2823 0%, #1F1D1A 100%);
+    }
+
+    /* View transitions */
+    .stage-panel {
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .stage-hidden {
+      display: none;
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    .stage-visible {
+      display: block;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Gentle pulse for loading spark */
+    @keyframes sparkPulse {
+      0%, 100% {
+        transform: scale(1) rotate(0deg);
+        opacity: 1;
+      }
+      50% {
+        transform: scale(1.12) rotate(12deg);
+        opacity: 0.82;
+      }
+    }
+    .spark-pulse {
+      animation: sparkPulse 1.6s ease-in-out infinite;
+    }
+
+    /* Typing indicator dots */
+    @keyframes typingBounce {
+      0%, 60%, 100% {
+        transform: translateY(0);
+        opacity: 0.4;
+      }
+      30% {
+        transform: translateY(-4px);
+        opacity: 1;
+      }
+    }
+    .typing-dot {
+      animation: typingBounce 1.1s infinite ease-in-out;
+    }
+    .typing-dot:nth-child(2) {
+      animation-delay: 0.16s;
+    }
+    .typing-dot:nth-child(3) {
+      animation-delay: 0.32s;
+    }
+
+    /* Confetti animation */
+    @keyframes confettiFall {
+      0% {
+        transform: translate3d(0, -10px, 0) rotate(0deg);
+        opacity: 1;
+      }
+      80% {
+        opacity: 1;
+      }
+      100% {
+        transform: translate3d(var(--drift), var(--fall), 0) rotate(var(--rot));
+        opacity: 0;
+      }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: 0;
+      pointer-events: none;
+      z-index: 50;
+      border-radius: 2px;
+      animation: confettiFall var(--dur) cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+    }
+
+    /* Accordion smooth collapse */
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.32s ease, opacity 0.3s ease;
+      opacity: 0;
+    }
+    .accordion-content.open {
+      max-height: 220px;
+      opacity: 1;
+    }
+
+    /* Modal pop-in */
+    @keyframes modalPop {
+      from {
+        opacity: 0;
+        transform: scale(0.95) translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .modal-pop {
+      animation: modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="ambient-bg min-h-screen flex flex-col items-center justify-center px-4 py-8 sm:py-12">
+
+  <!-- Confetti Layer -->
+  <div id="confetti-container" aria-hidden="true"></div>
+
+  <!-- Main Centered Card -->
+  <main class="w-full max-w-[440px] bg-white rounded-3xl border border-borderwarm shadow-[0_12px_40px_-12px_rgba(26,25,21,0.08)] p-6 sm:p-8 relative overflow-hidden">
+
+    <!-- Top Brand Parody Header -->
+    <div class="flex flex-col items-center text-center mb-6">
+      <!-- Minimalist custom inline SVG geometric terracotta starburst/spark -->
+      <div id="top-spark-wrap" class="w-11 h-11 rounded-2xl bg-terracottaTint border border-terracottaBorder flex items-center justify-center mb-4">
+        <svg id="top-spark-svg" class="w-6 h-6 text-terracotta" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M16 3L17.9 11.4L25.2 6.8L20.6 14.1L29 16L20.6 17.9L25.2 25.2L17.9 20.6L16 29L14.1 20.6L6.8 25.2L11.4 17.9L3 16L11.4 14.1L6.8 6.8L14.1 11.4L16 3Z" fill="currentColor" />
+        </svg>
+      </div>
+
+      <!-- Status Pill Badge -->
+      <div id="status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream border border-borderwarm text-[11px] font-semibold tracking-[0.06em] uppercase text-taupe">
+        <span class="w-1.5 h-1.5 rounded-full bg-terracotta"></span>
+        <span>Office Secret Santa • Gift Delivery</span>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         STAGE 1: THE CONVINCING BAIT
+         ========================================== -->
+    <section id="stage-1" class="stage-panel stage-visible">
+      <div class="text-center mb-6">
+        <h1 class="font-serif text-[29px] sm:text-[32px] leading-[1.16] font-medium tracking-[-0.02em] text-charcoal mb-3">
+          Your Secret Santa got you Claude.
+        </h1>
+        <p class="text-[14.5px] leading-[1.55] text-taupe">
+          We saw your wish list. You wanted an AI upgrade—and honestly, we respect the ambition.
+        </p>
+      </div>
+
+      <!-- Digital Gift Card Mockup -->
+      <div class="gift-card-sheen rounded-2xl p-5 text-white shadow-[0_14px_30px_-10px_rgba(26,25,21,0.35)] border border-white/10 mb-6 relative overflow-hidden">
+        <!-- Subtle top row -->
+        <div class="flex items-center justify-between mb-6">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-terracotta" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M16 3L17.9 11.4L25.2 6.8L20.6 14.1L29 16L20.6 17.9L25.2 25.2L17.9 20.6L16 29L14.1 20.6L6.8 25.2L11.4 17.9L3 16L11.4 14.1L6.8 6.8L14.1 11.4L16 3Z" fill="currentColor" />
+            </svg>
+            <span class="text-xs font-medium tracking-wide text-white/85">Pro Plan Gift Pass</span>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full bg-terracotta/20 border border-terracotta/40 text-[10px] font-semibold tracking-wider text-[#F4B49D]">
+            READY
+          </span>
+        </div>
+
+        <!-- Center title -->
+        <div class="mb-7">
+          <p class="font-serif text-[26px] leading-tight font-medium tracking-[-0.01em] text-white">
+            Claude Subscription<span class="text-terracotta text-lg align-super ml-0.5">*</span>
+          </p>
+          <p class="text-[12px] text-white/55 mt-1">Digital Voucher</p>
+        </div>
+
+        <!-- Bottom metadata -->
+        <div class="flex items-center justify-between pt-3.5 border-t border-white/10 text-[11px]">
+          <div>
+            <span class="block text-white/45 uppercase tracking-wider text-[9.5px] mb-0.5">Recipient</span>
+            <span class="font-medium text-white/90">Dipesh Joshi</span>
+          </div>
+          <div class="text-right">
+            <span class="block text-white/45 uppercase tracking-wider text-[9.5px] mb-0.5">Status</span>
+            <span class="font-medium text-[#F4B49D]">Waiting for Activation</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary CTA -->
+      <button
+        id="btn-activate"
+        type="button"
+        class="w-full py-3.5 px-5 rounded-xl bg-terracotta hover:bg-terracottaHover active:scale-[0.99] text-white font-semibold text-[15px] shadow-[0_6px_18px_-6px_rgba(217,119,87,0.6)] transition-all duration-150 cursor-pointer flex items-center justify-center gap-2"
+      >
+        <span>Activate My Subscription</span>
+        <span aria-hidden="true">→</span>
+      </button>
+
+      <p class="text-center text-[11.5px] text-taupe/80 mt-3.5">
+        Scan verified • Takes about 10 seconds to activate
+      </p>
+    </section>
+
+    <!-- ==========================================
+         STAGE 2: FAKE PROVISIONING LOADER
+         ========================================== -->
+    <section id="stage-2" class="stage-panel stage-hidden py-6 text-center">
+      <div class="flex justify-center mb-5">
+        <div class="w-16 h-16 rounded-full bg-terracottaTint border border-terracottaBorder flex items-center justify-center">
+          <svg class="w-8 h-8 text-terracotta spark-pulse" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M16 3L17.9 11.4L25.2 6.8L20.6 14.1L29 16L20.6 17.9L25.2 25.2L17.9 20.6L16 29L14.1 20.6L6.8 25.2L11.4 17.9L3 16L11.4 14.1L6.8 6.8L14.1 11.4L16 3Z" fill="currentColor" />
+          </svg>
+        </div>
+      </div>
+
+      <h2 class="font-serif text-[26px] leading-tight font-medium text-charcoal mb-2">
+        Setting up your account…
+      </h2>
+      <p id="loader-status-text" class="text-[14px] text-taupe min-h-[22px] mb-6 transition-opacity duration-200">
+        Thinking deeply about your wish list...
+      </p>
+
+      <!-- Smooth Terracotta Progress Bar -->
+      <div class="w-full h-2 bg-cream rounded-full overflow-hidden border border-borderwarm mb-3">
+        <div id="loader-progress-bar" class="h-full bg-terracotta rounded-full transition-all duration-300 ease-out" style="width: 12%;"></div>
+      </div>
+      <p id="loader-percent" class="font-mono text-[11px] text-taupe/80">12%</p>
+    </section>
+
+    <!-- ==========================================
+         STAGE 3: THE FUNNY PUNCHLINE REVEAL
+         ========================================== -->
+    <section id="stage-3" class="stage-panel stage-hidden">
+      <div class="text-center mb-5">
+        <h2 class="font-serif text-[30px] leading-[1.15] font-medium tracking-[-0.02em] text-charcoal">
+          Subscription Approved!<span class="text-terracotta">*</span>
+        </h2>
+      </div>
+
+      <!-- Soft Warm Terracotta Callout Box -->
+      <div class="bg-terracottaTint border border-terracottaBorder rounded-2xl p-4 mb-5">
+        <p class="text-[14px] leading-[1.55] text-charcoal font-medium text-center">
+          Congratulations! You officially have <span class="font-bold">full permission</span> to buy yourself a Claude subscription. To complete activation, simply pay the <span class="underline decoration-terracotta decoration-2 underline-offset-2">full monthly subscription amount yourself</span>.
+        </p>
+      </div>
+
+      <!-- Monospace Itemized Receipt Card -->
+      <div class="bg-parchment border border-borderwarm rounded-2xl p-4 mb-5 font-mono text-[12px]">
+        <div class="flex items-center justify-between text-[10px] uppercase tracking-widest text-taupe pb-2.5 mb-2.5 border-b border-dashed border-borderwarm">
+          <span>Receipt #SANTA-2026</span>
+          <span>Status: Final</span>
+        </div>
+
+        <div class="space-y-2.5 text-charcoal">
+          <div class="flex items-start justify-between gap-3">
+            <span class="text-taupe">1× Claude Pro Wish List Dream</span>
+            <span class="font-medium shrink-0">Approved</span>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <span class="text-taupe">Emotional Support</span>
+            <span class="font-medium shrink-0">Included</span>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <span class="text-taupe">Secret Santa Contribution</span>
+            <span class="font-medium text-right shrink-0">0% <span class="block text-[10px] text-taupe font-normal">(Thoughts &amp; Prayers)</span></span>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <span class="text-taupe">Your Contribution</span>
+            <span class="font-medium text-right shrink-0">100% <span class="block text-[10px] text-taupe font-normal">(Your Own Card)</span></span>
+          </div>
+        </div>
+
+        <div class="border-t border-borderwarm my-3.5"></div>
+
+        <div class="flex items-center justify-between text-[13.5px] font-semibold">
+          <span class="text-charcoal">Amount Due Now</span>
+          <span class="text-terracotta">Full Price</span>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-taupe mt-1">
+          <span>Payment Method</span>
+          <span>Your own wallet, buddy</span>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="space-y-2.5 mb-4">
+        <button
+          id="btn-pay-now"
+          type="button"
+          class="w-full py-3.5 px-4 rounded-xl bg-terracotta hover:bg-terracottaHover active:scale-[0.99] text-white font-semibold text-[14.5px] shadow-[0_6px_16px_-6px_rgba(217,119,87,0.55)] transition-all duration-150 cursor-pointer"
+        >
+          Pay Now (With Your Own Money)
+        </button>
+        <button
+          id="btn-cope-chat"
+          type="button"
+          class="w-full py-3 px-4 rounded-xl bg-white hover:bg-cream active:scale-[0.99] border border-borderwarm text-charcoal font-medium text-[14px] transition-all duration-150 cursor-pointer flex items-center justify-center gap-2"
+        >
+          <svg class="w-4 h-4 text-terracotta" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M16 3L17.9 11.4L25.2 6.8L20.6 14.1L29 16L20.6 17.9L25.2 25.2L17.9 20.6L16 29L14.1 20.6L6.8 25.2L11.4 17.9L3 16L11.4 14.1L6.8 6.8L14.1 11.4L16 3Z" fill="currentColor" />
+          </svg>
+          <span>Ask Claude How to Cope</span>
+        </button>
+      </div>
+
+      <!-- Mini AI Chat Bubble Area (Revealed on click) -->
+      <div id="cope-chat-container" class="hidden mb-4">
+        <div class="bg-parchment border border-borderwarm rounded-2xl p-3.5 flex items-start gap-2.5">
+          <div class="w-7 h-7 rounded-lg bg-terracottaTint border border-terracottaBorder flex items-center justify-center shrink-0 mt-0.5">
+            <svg class="w-3.5 h-3.5 text-terracotta" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M16 3L17.9 11.4L25.2 6.8L20.6 14.1L29 16L20.6 17.9L25.2 25.2L17.9 20.6L16 29L14.1 20.6L6.8 25.2L11.4 17.9L3 16L11.4 14.1L6.8 6.8L14.1 11.4L16 3Z" fill="currentColor" />
+            </svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-[11px] font-semibold text-taupe mb-1">Coping Assistant (Parody)</p>
+            <!-- Typing Indicator -->
+            <div id="chat-typing" class="hidden items-center gap-1 py-1.5">
+              <span class="typing-dot w-1.5 h-1.5 rounded-full bg-terracotta"></span>
+              <span class="typing-dot w-1.5 h-1.5 rounded-full bg-terracotta"></span>
+              <span class="typing-dot w-1.5 h-1.5 rounded-full bg-terracotta"></span>
+            </div>
+            <!-- Reply Text -->
+            <p id="chat-reply" class="text-[13px] leading-[1.5] text-charcoal"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fine Print Collapsible Accordion -->
+      <div class="border-t border-borderwarm pt-3.5">
+        <button
+          id="btn-fine-print"
+          type="button"
+          class="w-full flex items-center justify-between text-[12.5px] font-medium text-taupe hover:text-charcoal transition-colors cursor-pointer"
+          aria-expanded="false"
+        >
+          <span>Read the fine print*</span>
+          <svg id="fine-print-chevron" class="w-4 h-4 transition-transform duration-200" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <div id="fine-print-content" class="accordion-content">
+          <p class="text-[12px] leading-[1.55] text-taupe pt-2.5">
+            *Fine print: Your Secret Santa definitely read your wish list, saw the subscription price, and invested the entire emotional budget into this custom landing page instead. Happy Holidays!
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Subtle Footer -->
+    <footer class="mt-6 pt-4 border-t border-borderwarm/70 flex flex-col items-center gap-1.5 text-center">
+      <p class="text-[11px] text-taupe/80">
+        Claude-inspired Secret Santa Parody • Not affiliated with Anthropic
+      </p>
+      <button
+        id="btn-replay"
+        type="button"
+        class="hidden text-[11px] font-medium text-terracotta hover:text-terracottaHover underline underline-offset-2 cursor-pointer"
+      >
+        Replay Prank
+      </button>
+    </footer>
+  </main>
+
+  <!-- Inline Confirmation Modal for "Pay Now" -->
+  <div id="pay-modal" class="hidden fixed inset-0 z-40 bg-charcoal/45 backdrop-blur-[2px] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-pop w-full max-w-[380px] bg-white rounded-3xl border border-borderwarm p-6 text-center shadow-2xl">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-terracottaTint border border-terracottaBorder text-[10.5px] font-semibold tracking-wider uppercase text-terracotta mb-4">
+        <svg class="w-3 h-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.707a1 1 0 00-1.414-1.414L9 10.172 7.707 8.879a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+        </svg>
+        <span>Certified Owner of a Great Idea</span>
+      </div>
+
+      <h3 id="modal-title" class="font-serif text-[25px] font-medium text-charcoal mb-2.5">
+        Nice try!
+      </h3>
+      <p class="text-[13.5px] leading-[1.55] text-taupe mb-6">
+        We're not taking your card details—just go subscribe in your own browser. And yes, Secret Santa still counts this as granting your wish.
+      </p>
+
+      <button
+        id="btn-close-modal"
+        type="button"
+        class="w-full py-3 rounded-xl bg-charcoal hover:bg-carddark text-white font-semibold text-[14px] transition-colors cursor-pointer"
+      >
+        Accept My Fate
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // DOM Elements
+      const stage1 = document.getElementById('stage-1');
+      const stage2 = document.getElementById('stage-2');
+      const stage3 = document.getElementById('stage-3');
+      const statusBadge = document.getElementById('status-badge');
+      const topSparkWrap = document.getElementById('top-spark-wrap');
+
+      const btnActivate = document.getElementById('btn-activate');
+      const loaderStatusText = document.getElementById('loader-status-text');
+      const loaderProgressBar = document.getElementById('loader-progress-bar');
+      const loaderPercent = document.getElementById('loader-percent');
+
+      const btnPayNow = document.getElementById('btn-pay-now');
+      const payModal = document.getElementById('pay-modal');
+      const btnCloseModal = document.getElementById('btn-close-modal');
+
+      const btnCopeChat = document.getElementById('btn-cope-chat');
+      const copeChatContainer = document.getElementById('cope-chat-container');
+      const chatTyping = document.getElementById('chat-typing');
+      const chatReply = document.getElementById('chat-reply');
+
+      const btnFinePrint = document.getElementById('btn-fine-print');
+      const finePrintContent = document.getElementById('fine-print-content');
+      const finePrintChevron = document.getElementById('fine-print-chevron');
+
+      const btnReplay = document.getElementById('btn-replay');
+      const confettiContainer = document.getElementById('confetti-container');
+
+      // Data
+      const loaderMessages = [
+        'Thinking deeply about your wish list...',
+        'Checking the Secret Santa budget...',
+        'Seeing how much AI subscriptions cost...',
+        'Preparing your exclusive redemption link...'
+      ];
+
+      const copingReplies = [
+        'I understand your disappointment. Step 1: Lower your Secret Santa expectations. Step 2: Appreciate the immaculate typography on this prank page.',
+        "As an AI assistant, I cannot process your coworker's audacity—nor can I pay your monthly bill. Would you like me to draft a politely passive-aggressive thank-you note?",
+        'You have reached your free limit of Secret Santa generosity. Please wait until next December or try asking your manager for a bonus.',
+        'Look at this terracotta color palette though. That took real design effort. Basically the same value as a Pro subscription, right?'
+      ];
+
+      let replyIndex = 0;
+      let typingTimeout = null;
+      let loaderIntervals = [];
+
+      // Helper: Switch visible stage smoothly
+      function showStage(activeStage) {
+        [stage1, stage2, stage3].forEach((el) => {
+          el.classList.remove('stage-visible');
+          el.classList.add('stage-hidden');
+        });
+        activeStage.classList.remove('stage-hidden');
+        // Force reflow for smooth fade-in
+        void activeStage.offsetWidth;
+        activeStage.classList.add('stage-visible');
+      }
+
+      // Helper: Lightweight celebration confetti burst
+      function launchConfetti() {
+        const colors = ['#D97757', '#E59A80', '#E8C57B', '#F4F1EA', '#24221E'];
+        const count = 34;
+        confettiContainer.innerHTML = '';
+
+        for (let i = 0; i < count; i++) {
+          const piece = document.createElement('div');
+          piece.className = 'confetti-piece';
+          const size = Math.floor(Math.random() * 6) + 5;
+          piece.style.width = `${size}px`;
+          piece.style.height = `${Math.floor(size * 1.4)}px`;
+          piece.style.left = `${Math.random() * 100}vw`;
+          piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+          piece.style.setProperty('--drift', `${(Math.random() - 0.5) * 140}px`);
+          piece.style.setProperty('--fall', `${55 + Math.random() * 45}vh`);
+          piece.style.setProperty('--rot', `${(Math.random() - 0.5) * 720}deg`);
+          piece.style.setProperty('--dur', `${1.4 + Math.random() * 0.9}s`);
+          piece.style.animationDelay = `${Math.random() * 0.18}s`;
+          confettiContainer.appendChild(piece);
+        }
+
+        setTimeout(() => {
+          confettiContainer.innerHTML = '';
+        }, 2600);
+      }
+
+      // Clear any active loader timers
+      function clearLoaderTimers() {
+        loaderIntervals.forEach((id) => clearTimeout(id));
+        loaderIntervals = [];
+      }
+
+      // Start Stage 2 Fake Provisioning
+      function startProvisioning() {
+        clearLoaderTimers();
+        showStage(stage2);
+
+        loaderStatusText.textContent = loaderMessages[0];
+        loaderProgressBar.style.width = '12%';
+        loaderPercent.textContent = '12%';
+
+        const steps = [
+          { delay: 550, pct: 38, text: loaderMessages[1] },
+          { delay: 1150, pct: 69, text: loaderMessages[2] },
+          { delay: 1750, pct: 94, text: loaderMessages[3] },
+          { delay: 2250, pct: 100, text: loaderMessages[3] }
+        ];
+
+        steps.forEach((step) => {
+          const t = setTimeout(() => {
+            loaderStatusText.textContent = step.text;
+            loaderProgressBar.style.width = `${step.pct}%`;
+            loaderPercent.textContent = `${step.pct}%`;
+          }, step.delay);
+          loaderIntervals.push(t);
+        });
+
+        const finishTimer = setTimeout(() => {
+          statusBadge.innerHTML =
+            '<span class="w-1.5 h-1.5 rounded-full bg-terracotta"></span><span>Gotcha • Merry Secret Santa</span>';
+          btnReplay.classList.remove('hidden');
+          showStage(stage3);
+          launchConfetti();
+        }, 2450);
+
+        loaderIntervals.push(finishTimer);
+      }
+
+      // Event: Activate CTA -> Stage 2
+      btnActivate.addEventListener('click', startProvisioning);
+
+      // Event: Pay Now -> Open confirmation modal
+      btnPayNow.addEventListener('click', () => {
+        payModal.classList.remove('hidden');
+      });
+
+      // Close modal
+      function closeModal() {
+        payModal.classList.add('hidden');
+      }
+      btnCloseModal.addEventListener('click', closeModal);
+      payModal.addEventListener('click', (e) => {
+        if (e.target === payModal) closeModal();
+      });
+
+      // Event: Ask Claude How to Cope
+      btnCopeChat.addEventListener('click', () => {
+        if (typingTimeout) clearTimeout(typingTimeout);
+        copeChatContainer.classList.remove('hidden');
+        chatReply.textContent = '';
+        chatTyping.classList.remove('hidden');
+        chatTyping.classList.add('flex');
+
+        typingTimeout = setTimeout(() => {
+          chatTyping.classList.add('hidden');
+          chatTyping.classList.remove('flex');
+          chatReply.textContent = copingReplies[replyIndex % copingReplies.length];
+          replyIndex += 1;
+        }, 620);
+      });
+
+      // Event: Fine print accordion
+      btnFinePrint.addEventListener('click', () => {
+        const isOpen = finePrintContent.classList.toggle('open');
+        btnFinePrint.setAttribute('aria-expanded', String(isOpen));
+        finePrintChevron.style.transform = isOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+      });
+
+      // Event: Replay Prank
+      btnReplay.addEventListener('click', () => {
+        clearLoaderTimers();
+        if (typingTimeout) clearTimeout(typingTimeout);
+        copeChatContainer.classList.add('hidden');
+        chatReply.textContent = '';
+        finePrintContent.classList.remove('open');
+        btnFinePrint.setAttribute('aria-expanded', 'false');
+        finePrintChevron.style.transform = 'rotate(0deg)';
+        btnReplay.classList.add('hidden');
+        statusBadge.innerHTML =
+          '<span class="w-1.5 h-1.5 rounded-full bg-terracotta"></span><span>Office Secret Santa • Gift Delivery</span>';
+        showStage(stage1);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      // Keep top spark container accessible and clean
+      topSparkWrap.setAttribute('aria-label', 'Secret Santa Parody Icon');
+    })();
+  </script>
+</body>
+</html>
+```
